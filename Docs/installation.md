@@ -21,6 +21,9 @@ bottle is available, a source build requires Xcode 27.0 or later.
 
 ## Install, update, and remove
 
+If `brew tap` lists `lynnswap/tap` but not `lynns-lab/tap`, use
+`lynnswap/tap` in the commands below to avoid adding the same tap twice.
+
 For an existing installation, run `brew update` and check
 `brew list --formula --full-name`. If it still lists
 `lynnswap/tap/privateheaderkit`, use `lynnswap/tap` in the commands below.
