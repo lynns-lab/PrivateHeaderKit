@@ -7,7 +7,7 @@ and watchOS. Sources are this Mac's macOS installation, installed Simulator
 runtimes, or an iPhoneOS environment reachable over SSH, such as a jailbroken
 iPhone or vphone.
 
-Homebrew distribution and CI verification target Apple Silicon Macs running
+The Homebrew package requires an Apple silicon Mac running
 macOS 27 or later. Simulator generation also requires Xcode and the matching
 runtime. SSH generation requires an SSH server, `tar`, and permission to run the
 bundled iPhoneOS helper on the peer.
@@ -81,6 +81,5 @@ privateheaderkit --tool-version
 - [Header generation, symbol search, and automation](Docs/generation.md)
 - [Function decompilation](Docs/decompilation.md)
 - [Troubleshooting](Docs/troubleshooting.md)
-- [Development and releases](CONTRIBUTING.md)
 
 [MIT License](LICENSE)
