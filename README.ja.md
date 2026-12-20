@@ -14,6 +14,9 @@ SSH での生成には、接続先の SSH サーバーと `tar`、同梱の iPho
 
 ### インストール
 
+`brew tap` の結果に `lynnswap/tap` があり、`lynns-lab/tap` がない場合は、
+同じ tap を二重に登録しないよう、以下のコマンドで `lynns-lab/tap` を `lynnswap/tap` に置き換えてください。
+
 新しくインストールする場合は、[Homebrew](https://brew.sh/) を使います。
 
 ```sh

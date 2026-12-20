@@ -16,6 +16,9 @@ bundled iPhoneOS helper on the peer.
 
 ### Install
 
+If `brew tap` lists `lynnswap/tap` but not `lynns-lab/tap`, use
+`lynnswap/tap` in the commands below to avoid adding the same tap twice.
+
 For a new installation, use [Homebrew](https://brew.sh/):
 
 ```sh
