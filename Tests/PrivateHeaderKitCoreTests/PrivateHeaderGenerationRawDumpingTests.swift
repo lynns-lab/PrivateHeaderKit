@@ -66,6 +66,7 @@ struct PrivateHeaderGenerationRawDumpingTests {
         "SIMCTL_CHILD_DYLD_ROOT_PATH": runtimeRoot,
         "PH_RUNTIME_ROOT": runtimeRoot,
         "SIMCTL_CHILD_PH_RUNTIME_ROOT": runtimeRoot,
+        "SIMCTL_CHILD_PH_RUNTIME_BUILD": "24A5355q",
       ])
   }
 
@@ -110,6 +111,7 @@ struct PrivateHeaderGenerationRawDumpingTests {
         "SIMCTL_CHILD_DYLD_ROOT_PATH": runtimeRoot,
         "PH_RUNTIME_ROOT": runtimeRoot,
         "SIMCTL_CHILD_PH_RUNTIME_ROOT": runtimeRoot,
+        "SIMCTL_CHILD_PH_RUNTIME_BUILD": "24A5355q",
       ])
   }
 
