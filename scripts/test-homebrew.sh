@@ -60,6 +60,7 @@ if not installed["poured_from_bottle"]:
 brew test "$formula"
 if [[ "${2:-}" == --export-cohort ]]; then
   # The cleanup trap removes the keg when this script exits.
+  mkdir "$destination"
   cp -R "$(brew --prefix "$formula")/libexec/." "$destination"
 elif [[ "${2:-}" == --simulators ]]; then
   python3 "$repo_root/scripts/smoke_release_binaries.py" \
