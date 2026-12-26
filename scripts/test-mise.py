@@ -13,7 +13,7 @@ import sys
 import tempfile
 import threading
 
-from package_release import BINARY_ARCHIVE
+from package_release import BINARY_ARCHIVE, is_prerelease
 
 
 def main():
@@ -56,7 +56,7 @@ def main():
         api = f"http://127.0.0.1:{server.server_port}"
         url = f"{api}/{archive.name}"
         release = {
-            "tag_name": args.version, "draft": False, "prerelease": "-" in args.version,
+            "tag_name": args.version, "draft": False, "prerelease": is_prerelease(args.version),
             "created_at": "2026-01-01T00:00:00Z",
             "assets": [{"name": archive.name, "browser_download_url": url,
                         "url": url, "digest": f"sha256:{digest}"}],
