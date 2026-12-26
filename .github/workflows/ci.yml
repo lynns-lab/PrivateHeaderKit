@@ -100,7 +100,7 @@ jobs:
     runs-on: >-
       ${{ github.repository_id == '1146985576' && github.repository_owner_id == '350999201' &&
           'xcode-runnerkit-public' || 'xcode-27' }}
-    timeout-minutes: 10
+    timeout-minutes: 30
     outputs:
       binary_artifact_id: ${{ steps.archive.outputs.artifact-id }}
     steps:
