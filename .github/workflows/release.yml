@@ -476,7 +476,8 @@ jobs:
           # Public VM images can include iOS runtimes without a watchOS runtime.
           watchos=$(xcrun simctl list runtimes --json | python3 -c '
           import json, sys
-          print(any(r["isAvailable"] and r["platform"] == "watchOS" for r in json.load(sys.stdin)["runtimes"]))')
+          from scripts.smoke_release_binaries import select_runtime
+          print(select_runtime(json.load(sys.stdin)["runtimes"], "watchOS") is not None)')
           if [[ "$RUNNER_TYPE" == self-hosted && "$watchos" == False ]]; then
             python3 scripts/smoke_release_binaries.py --cohort-dir "$COHORT" --platform macOS --platform iOS
             COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/installed.tar.gz" -C "$COHORT" .
