@@ -30,7 +30,18 @@ elif args[0] == "trust":
     (root / "trusted").touch()
 elif args[0] == "install":
     (root / "installed").touch()
-    sys.exit(23)
+    if not (root / "keg").exists():
+        sys.exit(23)
+elif args[0] == "bottle":
+    if "--json" in args:
+        Path("privateheaderkit.bottle.json").touch()
+        Path("privateheaderkit.bottle.tar.gz").touch()
+elif args[0] == "info":
+    print(json.dumps({"formulae": [{"installed": [{"poured_from_bottle": True}]}]}))
+elif args[0] == "--prefix":
+    print(root / "keg")
+elif args[0] == "test":
+    pass
 elif args[0] == "uninstall":
     (root / "installed").unlink()
 elif args[0] == "untap":
@@ -62,9 +73,9 @@ class HomebrewVerificationTests(unittest.TestCase):
         self.environment = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}",
                                 PHK_BREW_FIXTURE=str(self.root), TMPDIR=str(self.root))
 
-    def verify(self):
+    def verify(self, *args):
         script = Path(__file__).with_name("test-homebrew.sh")
-        return subprocess.run([str(script), str(self.release)], env=self.environment,
+        return subprocess.run([str(script.resolve()), str(self.release), *args], cwd=self.root, env=self.environment,
                               text=True, capture_output=True)
 
     def calls(self):
@@ -76,6 +87,20 @@ class HomebrewVerificationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual([call[0] for call in self.calls()], ["list"])
         self.assertEqual((self.root / "installed").read_text(), "user installation")
+
+    def test_exports_installed_helpers_before_removing_the_prerelease_keg(self):
+        cohort = self.root / "keg/libexec"
+        cohort.mkdir(parents=True)
+        helper = cohort / "privateheaderkit-watch-sim-helper"
+        helper.write_bytes(b"installed helper")
+        helper.chmod(0o755)
+        result = self.verify("--export-cohort", "installed-binaries")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        exported = self.root / "installed-binaries" / helper.name
+        self.assertEqual(exported.read_bytes(), helper.read_bytes())
+        self.assertTrue(os.access(exported, os.X_OK))
+        self.assertFalse((self.root / "installed").exists())
+        self.assertFalse((self.root / "trusted").exists())
 
     def test_build_failure_keeps_exit_status_and_removes_owned_installation_and_trust(self):
         result = self.verify()
