@@ -22,10 +22,22 @@ struct PrivateHeaderKitSymbolListTests {
         #expect(try PrivateHeaderKitSymbolList(tsv: String(list.tsv.dropLast())) == list)
     }
 
+    @Test func preservesUTF8FieldsAndEmptyNamesWithoutAFinalNewline() throws {
+        let text = "# image\t/画像\nvisibility\tname\tdemangled_name\nlocal\t_cafe\u{301}\t\nexport\t_名\t型\\t名"
+        let list = try PrivateHeaderKitSymbolList(tsv: text)
+        #expect(list.imagePath == "/画像")
+        #expect(list.symbols == [
+            .init(name: "_cafe\u{301}", demangledName: "", visibility: .local),
+            .init(name: "_名", demangledName: "型\t名", visibility: .export),
+        ])
+        #expect(list.tsv.utf8.elementsEqual((text + "\n").utf8))
+    }
+
     @Test(arguments: [
         "not a symbol list",
         "# image\t/Foo\nvisibility\tname\tdemangled_name\nunknown\tx\tx\n",
         "# image\t/Foo\nvisibility\tname\tdemangled_name\nlocal\tx\n",
+        "# image\t/Foo\nvisibility\tname\tdemangled_name\nlocal\tx\tx\r\nlocal\ty\ty\r\n",
         "# image\t/Foo\nvisibility\tname\tdemangled_name\nlocal\tx\tbad\\q\n",
     ]) func invalidListsReportAnError(_ text: String) {
         #expect(throws: PrivateHeaderKitSymbolList.ParseError.self) {
