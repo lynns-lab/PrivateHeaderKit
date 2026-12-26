@@ -7,14 +7,16 @@ and watchOS. Sources are this Mac's macOS installation, installed Simulator
 runtimes, or an iPhoneOS environment reachable over SSH, such as a jailbroken
 iPhone or vphone.
 
-The Homebrew package requires an Apple silicon Mac running
+Homebrew and mise installations require an Apple silicon Mac running
 macOS 27 or later. Simulator generation also requires Xcode and the matching
 runtime. SSH generation requires an SSH server, `tar`, and permission to run the
 bundled iPhoneOS helper on the peer.
 
 ## Quick start
 
-### Install
+### Install with Homebrew
+
+To pin a version for a project, see [Install with mise](#install-with-mise).
 
 If `brew tap` lists `lynnswap/tap` but not `lynns-lab/tap`, use
 `lynnswap/tap` in the commands below to avoid adding the same tap twice.
@@ -36,6 +38,32 @@ brew install lynns-lab/tap/privateheaderkit
 > Restart any running commands afterward. Generated headers are preserved.
 > For an old custom installation directory, see the
 > [migration options](Docs/installation.md#custom-installation-directories).
+
+### Install with mise
+
+Choose a [release](https://github.com/lynns-lab/PrivateHeaderKit/releases)
+that includes `privateheaderkit-darwin-arm64.tar.gz`. Add the following to your
+project's `mise.toml`, replacing `X.Y.Z` with the version without the leading `v`.
+
+```toml
+[tools."github:lynns-lab/PrivateHeaderKit"]
+version = "X.Y.Z"
+asset_pattern = "privateheaderkit-darwin-arm64.tar.gz"
+bin_path = "bin"
+strip_components = 0
+```
+
+Run `mise lock` in the project directory. Check the archive checksum in
+`mise.lock` against `SHA256SUMS.txt` from the same release before installing.
+
+```sh
+mise lock --platform macos-arm64 github:lynns-lab/PrivateHeaderKit
+mise install --locked github:lynns-lab/PrivateHeaderKit
+mise exec -- privateheaderkit --tool-version
+```
+
+Run `mise exec -- privateheaderkit` to start the wizard.
+See [Updating and removing a mise installation](Docs/installation.md#install-with-mise).
 
 ### Generate headers
 

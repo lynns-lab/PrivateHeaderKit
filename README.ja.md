@@ -6,13 +6,15 @@ macOS・iOS・watchOS の非公開ヘッダーを生成し、シンボル名を�
 生成元には、この Mac の macOS、インストール済みのシミュレータランタイム、
 SSH で接続できる iPhoneOS 環境（脱獄した iPhone や vphone）を使います。
 
-Homebrew でインストールするには、macOS 27 以降を搭載した Apple シリコンの Mac が必要です。
+Homebrew または mise でインストールするには、macOS 27 以降を搭載した Apple シリコンの Mac が必要です。
 シミュレータからの生成には、Xcode と対応するランタイムも必要です。
 SSH での生成には、接続先の SSH サーバーと `tar`、同梱の iPhoneOS helper を実行できる環境が必要です。
 
 ## クイックスタート
 
-### インストール
+### Homebrew でインストールする
+
+プロジェクトごとにバージョンを固定する場合は、[mise でインストールする](#mise-でインストールする)を参照してください。
 
 `brew tap` の結果に `lynnswap/tap` があり、`lynns-lab/tap` がない場合は、
 同じ tap を二重に登録しないよう、以下のコマンドで `lynns-lab/tap` を `lynnswap/tap` に置き換えてください。
@@ -33,6 +35,32 @@ brew install lynns-lab/tap/privateheaderkit
 >
 > 移行後は実行中のコマンドを起動し直してください。生成済みのヘッダーは保持されます。
 > 標準以外の場所にインストールしていた場合は、[移行オプション](Docs/installation.md#custom-installation-directories)を参照してください。
+
+### mise でインストールする
+
+[リリース一覧](https://github.com/lynns-lab/PrivateHeaderKit/releases)から
+`privateheaderkit-darwin-arm64.tar.gz` を含むリリースを選びます。
+プロジェクトの `mise.toml` に次の設定を追加し、`X.Y.Z` をタグの先頭の `v` を除いたバージョン番号に置き換えてください。
+
+```toml
+[tools."github:lynns-lab/PrivateHeaderKit"]
+version = "X.Y.Z"
+asset_pattern = "privateheaderkit-darwin-arm64.tar.gz"
+bin_path = "bin"
+strip_components = 0
+```
+
+プロジェクトのディレクトリで `mise lock` を実行します。
+インストール前に、`mise.lock` のチェックサムが同じリリースの `SHA256SUMS.txt` と一致することを確認してください。
+
+```sh
+mise lock --platform macos-arm64 github:lynns-lab/PrivateHeaderKit
+mise install --locked github:lynns-lab/PrivateHeaderKit
+mise exec -- privateheaderkit --tool-version
+```
+
+`mise exec -- privateheaderkit` を実行すると、生成元と対象を選ぶ画面が表示されます。
+更新と削除の手順は[インストールガイド](Docs/installation.md#install-with-mise)を参照してください。
 
 ### ヘッダーを生成する
 

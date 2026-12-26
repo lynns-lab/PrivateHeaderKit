@@ -43,12 +43,14 @@ class ReleasePackageTests(unittest.TestCase):
         self.git("-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "fixture")
         self.commit = self.git("rev-parse", "HEAD").strip()
         self.output = self.root / "release"
+        self.binary = self.root / packaging.BINARY_ARCHIVE
+        self.binary.write_bytes(b"archive tested with mise")
 
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.source), *args], text=True)
 
     def package(self):
-        packaging.package(self.source, self.commit, "v1.2.3", "lynns-lab/PrivateHeaderKit", self.output)
+        packaging.package(self.source, self.commit, "v1.2.3", "lynns-lab/PrivateHeaderKit", self.output, self.binary)
 
     def test_packages_approved_commit_instead_of_current_files(self):
         (self.source / "Package.swift").write_text("unapproved edit")
@@ -62,6 +64,7 @@ class ReleasePackageTests(unittest.TestCase):
         formula = (self.output / "privateheaderkit.rb").read_text()
         self.assertIn("/archive/refs/tags/v1.2.3.tar.gz", formula)
         self.assertIn(packaging.sha256(archive), formula)
+        self.assertEqual((self.output / packaging.BINARY_ARCHIVE).read_bytes(), self.binary.read_bytes())
         first = archive.read_bytes()
         self.package()
         self.assertEqual(archive.read_bytes(), first)
@@ -77,7 +80,7 @@ class ReleasePackageTests(unittest.TestCase):
     def test_public_archive_bytes_are_preserved_after_verifying_the_approved_tree(self):
         source = self.public_archive()
         packaging.package(self.source, self.commit, "v1.2.3", "lynns-lab/PrivateHeaderKit",
-                          self.output, source)
+                          self.output, self.binary, source)
         archive = self.output / packaging.asset_names("v1.2.3")[0]
         self.assertEqual(archive.read_bytes(), source.read_bytes())
         self.assertIn(packaging.sha256(source), (self.output / "privateheaderkit.rb").read_text())
@@ -106,7 +109,7 @@ class ReleasePackageTests(unittest.TestCase):
                 source.write_bytes(gzip.compress(changed.getvalue()))
                 with self.assertRaisesRegex(ValueError, "differs from the approved"):
                     packaging.package(self.source, self.commit, "v1.2.3", "lynns-lab/PrivateHeaderKit",
-                                      self.output, source)
+                                      self.output, self.binary, source)
                 self.assertFalse((self.output / "privateheaderkit.rb").exists())
 
     def test_source_archive_cannot_use_an_extraction_parent_as_its_root(self):
@@ -115,7 +118,7 @@ class ReleasePackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one root directory"):
             packaging.archive_contents(data)
 
-    def test_checksums_protect_both_source_and_formula(self):
+    def test_checksums_protect_all_release_assets(self):
         for name in packaging.asset_names("v1.2.3")[:-1]:
             with self.subTest(name=name):
                 self.package()
@@ -163,8 +166,9 @@ class ReleasePackageTests(unittest.TestCase):
     def test_prerelease_does_not_offer_a_stable_tap_installer(self):
         for tag in ("v1.2.3-rc.1", "v1.2.3.rc.1"):
             with self.subTest(tag=tag):
-                packaging.package(self.source, self.commit, tag, "example/core", self.output)
+                packaging.package(self.source, self.commit, tag, "example/core", self.output, self.binary)
                 packaging.verify(self.output, tag)
+                self.assertIn(packaging.BINARY_ARCHIVE, packaging.asset_names(tag))
                 self.assertNotIn("install.sh", packaging.asset_names(tag))
                 self.assertFalse((self.output / "install.sh").exists())
         self.download.assert_not_called()

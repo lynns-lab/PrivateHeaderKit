@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package approved source, a Homebrew formula, and an installer; verify transferred release assets."""
+"""Package the approved source, tested binaries and Homebrew files for a release."""
 
 import argparse
 import gzip
@@ -10,9 +10,13 @@ import shlex
 import urllib.request
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
+
+
+BINARY_ARCHIVE = "privateheaderkit-darwin-arm64.tar.gz"
 
 
 def is_prerelease(tag):
@@ -22,7 +26,7 @@ def is_prerelease(tag):
 
 
 def asset_names(tag):
-    return (f"privateheaderkit-{tag.removeprefix('v')}.tar.gz", "privateheaderkit.rb",
+    return (f"privateheaderkit-{tag.removeprefix('v')}.tar.gz", "privateheaderkit.rb", BINARY_ARCHIVE,
             *(("install.sh",) if not is_prerelease(tag) else ()), "SHA256SUMS.txt")
 
 
@@ -74,7 +78,7 @@ def archive_contents(data):
         return sorted(contents)
 
 
-def package(source, commit, tag, repository, output, source_archive=None):
+def package(source, commit, tag, repository, output, binary_archive, source_archive=None):
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Use the full lowercase 40-character source commit SHA.")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
@@ -95,6 +99,7 @@ def package(source, commit, tag, repository, output, source_archive=None):
         if archive_contents(data) != archive_contents(source_tar):
             raise ValueError("Public source archive differs from the approved Git commit.")
     archive.write_bytes(data)
+    shutil.copyfile(binary_archive, output / BINARY_ARCHIVE)
     (output / formula_name).write_text(render_formula(tag, repository, sha256(archive)))
     if "install.sh" in names:
         (output / "install.sh").write_text(render_installer(source, commit))
@@ -131,6 +136,7 @@ def main():
     create.add_argument("--commit", required=True)
     create.add_argument("--repo", required=True)
     create.add_argument("--output-dir", type=Path, required=True)
+    create.add_argument("--binary-archive", type=Path, required=True)
     create.add_argument("--source-archive", type=Path,
                         help="Use the public tag archive after verifying its approved Git contents")
     check = commands.add_parser("verify")
@@ -142,7 +148,7 @@ def main():
     try:
         if args.command == "create":
             package(args.source_root, args.commit, args.version, args.repo, args.output_dir,
-                    args.source_archive)
+                    args.binary_archive, args.source_archive)
         else:
             verify(args.release_dir, args.version, args.checksums_sha256)
     except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError) as error:
