@@ -23,29 +23,55 @@ def main():
     parser.add_argument("--mise", default="mise")
     parser.add_argument("--simulators", action="store_true")
     args = parser.parse_args()
+    executable = os.path.abspath(args.mise) if os.path.dirname(args.mise) else args.mise
     archive = args.release_dir.resolve() / BINARY_ARCHIVE
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(archive.parent))
+    repo = "lynns-lab/PrivateHeaderKit"
+    # The release is not public yet. Serve its tag and asset locally so mise can
+    # select the archive by name without querying GitHub for an unpublished tag.
+    class CandidateHandler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            path = self.path.partition("?")[0]
+            if path == f"/{archive.name}":
+                return super().do_GET()
+            if path == f"/repos/{repo}/releases/tags/{args.version}":
+                data = json.dumps(release).encode()
+            elif path == f"/repos/{repo}/releases":
+                data = json.dumps([release]).encode()
+            else:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    handler = functools.partial(CandidateHandler, directory=str(archive.parent))
     with tempfile.TemporaryDirectory(prefix="privateheaderkit-mise-") as directory, \
             http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         root = Path(directory)
         environment = dict(os.environ, MISE_YES="1", **{
             f"MISE_{kind.upper()}_DIR": str(root / kind) for kind in ("config", "data", "cache", "state")
         })
-        # The candidate is still private, so serve it to the GitHub backend over loopback.
-        url = f"http://127.0.0.1:{server.server_port}/{archive.name}"
-        tool = "github:lynns-lab/PrivateHeaderKit"
+        api = f"http://127.0.0.1:{server.server_port}"
+        url = f"{api}/{archive.name}"
+        release = {
+            "tag_name": args.version, "draft": False, "prerelease": "-" in args.version,
+            "created_at": "2026-01-01T00:00:00Z",
+            "assets": [{"name": archive.name, "browser_download_url": url,
+                        "url": url, "digest": f"sha256:{digest}"}],
+        }
+        tool = f"github:{repo}"
         (root / "mise.toml").write_text(
             f'[tools."{tool}"]\n'
             f'version = {json.dumps(args.version.removeprefix("v"))}\n'
             f'asset_pattern = "{BINARY_ARCHIVE}"\n'
             'bin_path = "bin"\nstrip_components = 0\n'
-            f'checksum = "sha256:{digest}"\n'
-            f'platforms.macos-arm64.url = {json.dumps(url)}\n'
+            f'api_url = "{api}"\n'
         )
 
         def mise(*arguments, capture=False):
-            return subprocess.run([args.mise, *arguments], cwd=root, env=environment,
+            return subprocess.run([executable, *arguments], cwd=root, env=environment,
                                   check=True, text=True, stdout=subprocess.PIPE if capture else None)
 
         thread = threading.Thread(target=server.serve_forever, daemon=True)
