@@ -39,11 +39,14 @@ class FakeCore:
         self.formula = package_release.render_formula("v1.2.3", self.repository, digest)
         sums = (f"{digest}  privateheaderkit-1.2.3.tar.gz\n"
                 f"{hashlib.sha256(self.formula.encode()).hexdigest()}  privateheaderkit.rb\n")
+        sums += f"{hashlib.sha256(b'binaries').hexdigest()}  {package_release.BINARY_ARCHIVE}\n"
         sums += f"{hashlib.sha256(b'installer').hexdigest()}  install.sh\n"
         self.receipt = dict(release_id=42, version="v1.2.3", target=sha,
                             content_digest=release.fingerprint(self.draft), source_artifact_id=2,
+                            binary_archive=package_release.BINARY_ARCHIVE,
                             checksums_sha256=hashlib.sha256(sums.encode()).hexdigest())
         self.source_files = {"privateheaderkit-1.2.3.tar.gz": b"prepared source",
+                             package_release.BINARY_ARCHIVE: b"binaries",
                              "privateheaderkit.rb": self.formula, "install.sh": b"installer", "SHA256SUMS.txt": sums}
         self.refresh_archives()
 
@@ -105,6 +108,19 @@ class ReleaseResumptionTests(unittest.TestCase):
         self.tap.formula = self.tap.formula.replace("v1.2.2.tar.gz", "v1.2.3.tar.gz")
         self.assertEqual(self.result(dry_run=True)["status"], "ready")
         self.assert_no_writes()
+
+    def test_only_receipts_prepared_before_mise_can_resume_without_binaries(self):
+        del self.core.source_files[package_release.BINARY_ARCHIVE]
+        sums = "".join(line for line in self.core.source_files["SHA256SUMS.txt"].splitlines(keepends=True)
+                       if package_release.BINARY_ARCHIVE not in line)
+        self.core.source_files["SHA256SUMS.txt"] = sums
+        self.core.receipt["checksums_sha256"] = hashlib.sha256(sums.encode()).hexdigest()
+        self.core.refresh_archives()
+        self.assertEqual(self.result()["status"], "blocked")
+        self.assert_no_writes()
+        del self.core.receipt["binary_archive"]
+        self.core.refresh_archives()
+        self.assertEqual(self.result()["status"], "resumed")
 
     def test_changed_notes_and_wrong_receipt_release_require_attention(self):
         self.core.draft["body"] = "Unapproved change"

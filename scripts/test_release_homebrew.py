@@ -56,7 +56,9 @@ class HomebrewVerificationTests(unittest.TestCase):
         (self.release / "privateheaderkit.rb").write_text("formula fixture")
         (self.release / "privateheaderkit-1.2.3.tar.gz").write_bytes(b"approved source")
         (self.release / "privateheaderkit-1.0.0.tar.gz").write_bytes(b"retired source")
-        (self.release / "SHA256SUMS.txt").write_text("digest  privateheaderkit-1.2.3.tar.gz\n")
+        (self.release / "privateheaderkit-darwin-arm64.tar.gz").write_bytes(b"tested binaries")
+        (self.release / "SHA256SUMS.txt").write_text(
+            "digest  privateheaderkit-1.2.3.tar.gz\ndigest  privateheaderkit-darwin-arm64.tar.gz\n")
         self.environment = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}",
                                 PHK_BREW_FIXTURE=str(self.root), TMPDIR=str(self.root))
 

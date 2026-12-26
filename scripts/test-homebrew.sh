@@ -36,7 +36,7 @@ brew trust --formula "$formula"
 # rather than downloading a separate copy during verification.
 cache="$(brew --cache --build-from-source "$formula")"
 mkdir -p "$(dirname "$cache")"
-source_archive="$(awk '$2 ~ /^privateheaderkit-.*\.tar\.gz$/ { print $2 }' "$release_dir/SHA256SUMS.txt")"
+source_archive="$(awk '$2 ~ /^privateheaderkit-[0-9].*\.tar\.gz$/ { print $2 }' "$release_dir/SHA256SUMS.txt")"
 cp "$release_dir/$source_archive" "$cache"
 brew install --build-bottle "$formula"
 brew test "$formula"

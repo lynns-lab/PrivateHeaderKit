@@ -98,12 +98,16 @@ def prepared_candidate(github, draft, run):
     source_artifacts = [item for item in artifacts if item["id"] == receipt["source_artifact_id"]]
     if len(source_artifacts) != 1:
         raise release.ReleaseError("The receipt's prepared source artifact does not belong to this run.")
-    files = artifact_files(github, source_artifacts[0], package_release.asset_names(draft["tag_name"]))
+    # A rerun uses the original workflow. Retire this path once the last
+    # source-only receipt has passed the 35-day artifact retention period.
+    legacy = "binary_archive" not in receipt
+    names = package_release.asset_names(draft["tag_name"], legacy=legacy)
+    files = artifact_files(github, source_artifacts[0], names)
     with tempfile.TemporaryDirectory(prefix="privateheaderkit-delivery-") as directory:
         root = Path(directory)
         for name, data in files.items():
             (root / name).write_bytes(data)
-        package_release.verify(root, draft["tag_name"], receipt["checksums_sha256"])
+        package_release.verify(root, draft["tag_name"], receipt["checksums_sha256"], legacy=legacy)
         evidence = release.verify_homebrew_ready(release.GitHub(release.HOMEBREW_TAP), draft["tag_name"], root)
     return dict(run_id=run["id"], run_attempt=run["run_attempt"], job_id=probe["id"],
                 release_id=draft["id"], version=draft["tag_name"], delivery=evidence), None
@@ -167,8 +171,10 @@ def main():
     try:
         if args.command == "record":
             release.check_sha(args.target)
-            args.output.write_text(json.dumps({key: getattr(args, key) for key in
-                ("release_id", "version", "target", "content_digest", "source_artifact_id", "checksums_sha256")}) + "\n")
+            receipt = {key: getattr(args, key) for key in
+                       ("release_id", "version", "target", "content_digest", "source_artifact_id", "checksums_sha256")}
+            receipt["binary_archive"] = package_release.BINARY_ARCHIVE
+            args.output.write_text(json.dumps(receipt) + "\n")
         else:
             results = synchronize(release.GitHub(args.repo), args.dry_run)
             print(json.dumps(results, indent=2))

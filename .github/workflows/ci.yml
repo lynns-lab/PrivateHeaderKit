@@ -16,6 +16,10 @@ on:
         required: false
         type: string
         default: v0.0.0-ci
+    outputs:
+      binary_artifact_id:
+        description: Archive installed and tested through mise
+        value: ${{ jobs.macos-compatibility.outputs.binary_artifact_id }}
 
 permissions:
   contents: read
@@ -75,16 +79,18 @@ jobs:
             --source-root "$GITHUB_WORKSPACE/source" \
             --output-dir "$GITHUB_WORKSPACE/dist/$PLATFORM"
 
-      - name: Archive macOS executables
-        if: matrix.platform == 'macos'
-        run: tar -czf macos-binaries.tar.gz -C dist/macos .
+      - name: Archive platform binaries and Swift libraries
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: COPYFILE_DISABLE=1 tar -czf "$PLATFORM.tar.gz" -C "dist/$PLATFORM" .
 
-      - name: Upload macOS executables
-        if: matrix.platform == 'macos'
+      - name: Upload platform binaries
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-binaries
-          path: macos-binaries.tar.gz
+          name: platform-${{ matrix.platform }}
+          path: ${{ matrix.platform }}.tar.gz
+          overwrite: true
+          compression-level: 0
           if-no-files-found: error
           retention-days: 1
 
@@ -95,6 +101,8 @@ jobs:
       ${{ github.repository_id == '1146985576' && github.repository_owner_id == '350999201' &&
           'xcode-runnerkit-public' || 'xcode-27' }}
     timeout-minutes: 10
+    outputs:
+      binary_artifact_id: ${{ steps.archive.outputs.artifact-id }}
     steps:
       - name: Verify Xcode 27.3 in the public VM
         if: runner.environment == 'self-hosted'
@@ -105,17 +113,46 @@ jobs:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
 
-      - name: Download macOS executables
+      - name: Download tested platform binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-binaries
+          pattern: platform-*
+          merge-multiple: true
+          digest-mismatch: error
+          path: platforms
 
-      - name: Run the built CLI and helper without rebuilding
+      - name: Assemble the Apple silicon archive
         run: |
           sw_vers
-          mkdir -p dist/macos
-          tar -xzf macos-binaries.tar.gz -C dist/macos
-          python3 scripts/smoke_release_binaries.py --cohort-dir dist/macos --platform macOS
+          mkdir -p dist/bin dist/libexec release
+          for platform in macos ios-simulator watchos-simulator iphoneos; do
+            tar -xzf "platforms/$platform.tar.gz" -C dist/libexec
+          done
+          ln -s ../libexec/privateheaderkit dist/bin/privateheaderkit
+          COPYFILE_DISABLE=1 tar -czf release/privateheaderkit-darwin-arm64.tar.gz -C dist bin libexec
+
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+        with:
+          version: 2026.10.3
+          sha256: 0999bd4943523ccdbd149b5ad4080281536801b3f6406ac4495699bd0310969c
+          install: false
+          cache: false
+      - name: Install through mise and exercise the CLI and macOS helper
+        env:
+          VERSION: ${{ inputs.version || 'v0.0.0-ci' }}
+          MISE_USE_VERSIONS_HOST: 'false'
+        run: python3 -B scripts/test-mise.py release --version "$VERSION"
+
+      - name: Upload the tested release archive
+        if: inputs.revision
+        id: archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-arm64-${{ github.run_attempt }}
+          path: release/privateheaderkit-darwin-arm64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 35
 
   package-checks:
     name: Package Checks

@@ -1,14 +1,14 @@
 # Installation and Updates
 
-PrivateHeaderKit is distributed through the `lynns-lab/tap` Homebrew Formula.
-Homebrew installs the public `privateheaderkit` command together with the
+Install PrivateHeaderKit with [mise](#install-with-mise) or the
+`lynns-lab/tap` Homebrew Formula. Both install the public `privateheaderkit` command together with the
 private macOS, iOS Simulator, watchOS Simulator, and iPhoneOS helpers and their required
 Swift compatibility libraries.
 
 ## Requirements
 
 - An Apple Silicon Mac running macOS 27 or later.
-- Homebrew.
+- [mise](https://mise.jdx.dev/) or Homebrew for a managed installation.
 - To build from source: Swift 6.3 or later and Xcode with the iOS Simulator,
   watchOS Simulator, and iPhoneOS SDKs.
 - To generate from an iOS or watchOS Simulator: Xcode and the corresponding
@@ -18,6 +18,22 @@ Swift compatibility libraries.
 
 Homebrew uses the `arm64_golden_gate` bottle on supported systems. If no matching
 bottle is available, a source build requires Xcode 27.0 or later.
+
+## Install with mise
+
+Follow the [mise setup in the README](../README.md#install-with-mise).
+The GitHub backend downloads `privateheaderkit-darwin-arm64.tar.gz`.
+The archive exposes only `bin/privateheaderkit` on `PATH`. Keep the adjacent
+`libexec` directory with the command, helpers and Swift libraries intact.
+
+Commit `mise.toml` and `mise.lock` to share the version with your team.
+To upgrade, change the version in `mise.toml`, repeat the lock, checksum and
+install steps, then check `mise exec -- privateheaderkit --tool-version`.
+
+To remove the tool from a project, delete its entry from `mise.toml` and
+run `mise lock`. To uninstall a version that no other project needs, run
+`mise uninstall github:lynns-lab/PrivateHeaderKit@X.Y.Z`. Generated headers
+and state under `~/PrivateHeaderKit` are preserved.
 
 ## Install, update, and remove
 
