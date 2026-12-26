@@ -44,15 +44,16 @@ def select_runtime(runtimes, platform):
                        if device["productFamily"] == family]
             if devices:
                 candidates.append((runtime, devices[0]["identifier"]))
-    if not candidates:
-        raise RuntimeError(f"Install an available {platform} Simulator runtime to test the release helper.")
-    return max(candidates, key=lambda pair: tuple(map(int, pair[0]["version"].split("."))))
+    return max(candidates, key=lambda pair: tuple(map(int, pair[0]["version"].split("."))), default=None)
 
 
 @contextmanager
 def simulator_device(platform):
     runtimes = json.loads(run(["xcrun", "simctl", "list", "runtimes", "--json"]))["runtimes"]
-    runtime, device_type = select_runtime(runtimes, platform)
+    selected = select_runtime(runtimes, platform)
+    if selected is None:
+        raise RuntimeError(f"Install an available {platform} Simulator runtime to test the release helper.")
+    runtime, device_type = selected
     device = run(["xcrun", "simctl", "create", f"PHK Release Smoke {uuid.uuid4()}",
                   device_type, runtime["bundlePath"]]).strip()
     failure = None

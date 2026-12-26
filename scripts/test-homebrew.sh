@@ -2,8 +2,12 @@
 set -euo pipefail
 
 # Run on an otherwise clean Homebrew installation; never replace a user's keg.
-release_dir="${1:?Usage: scripts/test-homebrew.sh <release-dir> [--simulators]}"
+release_dir="${1:?Usage: scripts/test-homebrew.sh <release-dir> [--simulators | --export-cohort <dir>]}"
 release_dir="$(cd "$release_dir" && pwd)"
+if [[ "${2:-}" == --export-cohort ]]; then
+  destination="${3:?Missing export directory}"
+  [[ "$destination" == /* ]] || destination="$PWD/$destination"
+fi
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 formula=privateheaderkit/verification/privateheaderkit
 if brew list --formula --versions privateheaderkit >/dev/null 2>&1; then
@@ -54,7 +58,11 @@ if not installed["poured_from_bottle"]:
     sys.exit("Homebrew verification expected a bottle installation.")
 '
 brew test "$formula"
-if [[ "${2:-}" == --simulators ]]; then
+if [[ "${2:-}" == --export-cohort ]]; then
+  # The cleanup trap removes the keg when this script exits.
+  mkdir "$destination"
+  cp -R "$(brew --prefix "$formula")/libexec/." "$destination"
+elif [[ "${2:-}" == --simulators ]]; then
   python3 "$repo_root/scripts/smoke_release_binaries.py" \
     --cohort-dir "$(brew --prefix "$formula")/libexec"
 fi

@@ -99,8 +99,15 @@ class ReleaseSmokeTests(unittest.TestCase):
         ], "iOS")
         self.assertEqual(selected["version"], "26.5")
         self.assertEqual(device, "iOS-device")
-        with self.assertRaisesRegex(RuntimeError, "watchOS Simulator runtime"):
-            smoke.select_runtime([runtime("iOS")], "watchOS")
+        self.assertIsNone(smoke.select_runtime([runtime("iOS")], "watchOS"))
+
+    def test_watchos_runtime_without_a_supported_watch_is_unusable(self):
+        watch = dict(runtime("watchOS"), supportedDeviceTypes=[])
+        self.assertIsNone(smoke.select_runtime([watch], "watchOS"))
+        with patch.object(smoke, "run", return_value=json.dumps({"runtimes": [watch]})), \
+                self.assertRaisesRegex(RuntimeError, "watchOS Simulator runtime"):
+            with smoke.simulator_device("watchOS"):
+                self.fail("A watchOS runtime alone cannot boot a device")
 
     def test_macos_command_does_not_require_simulator_sdks_or_runtimes(self):
         with patch("sys.argv", ["smoke_release_binaries.py", "--cohort-dir",

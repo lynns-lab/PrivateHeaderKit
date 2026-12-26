@@ -320,39 +320,6 @@ jobs:
           if-no-files-found: error
           retention-days: 35
 
-  homebrew:
-    name: Test prerelease Formula and installed bottle
-    needs: [prepare, package-source]
-    if: needs.prepare.outputs.prerelease == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
-    steps:
-      - name: Checkout workflow scripts
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.workflow_sha }}
-          persist-credentials: false
-
-      - name: Download source release assets
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.package-source.outputs.artifact_id }}
-          path: release
-          digest-mismatch: error
-
-      - name: Verify transferred assets
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          CHECKSUMS_SHA256: ${{ needs.package-source.outputs.checksums_sha256 }}
-        run: |
-          python3 scripts/package_release.py verify --version "$VERSION" \
-            --release-dir release --checksums-sha256 "$CHECKSUMS_SHA256"
-
-      - name: Build, bottle, reinstall and exercise all helpers
-        run: scripts/test-homebrew.sh release --simulators
-
   tap-status:
     name: Check stable tap delivery
     needs: [prepare, package-source, package-tests, record-plan, dispatch-tap]
@@ -417,11 +384,13 @@ jobs:
     if: >-
       always() && needs.prepare.result == 'success' && needs.package-source.result == 'success' &&
       needs.tap-status.result == 'success' && needs.tap-status.outputs.ready == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+    runs-on: >-
+      ${{ github.repository_id == '1146985576' && github.repository_owner_id == '350999201' &&
+          'xcode-runnerkit-public' || 'xcode-27' }}
+    timeout-minutes: ${{ needs.prepare.outputs.prerelease == 'true' && 60 || 30 }}
     outputs:
+      watchos_hosted: ${{ steps.smoke.outputs.watchos_hosted }}
+      watchos_artifact: ${{ steps.watchos.outputs.artifact-id }}
       required: ${{ steps.tap.outputs.required }}
       tap_sha: ${{ steps.tap.outputs.tap_sha }}
       formula_sha256: ${{ steps.tap.outputs.formula_sha256 }}
@@ -433,6 +402,18 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
+      - name: Select Xcode on hosted Macs
+        if: runner.environment == 'github-hosted'
+        run: echo 'DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer' >> "$GITHUB_ENV"
+      - name: Prepare the Homebrew prefix in the public VM
+        if: runner.environment == 'self-hosted'
+        uses: lynns-lab/homebrew-tap/.github/setup-vm-tools@0100ff93ec4109f9f9c3c20879602e2948b1c828 # homebrew-tap PR 104
+        with:
+          homebrew: 'true'
+      - name: Set up Homebrew in the public VM
+        if: runner.environment == 'self-hosted'
+        uses: Homebrew/actions/setup-homebrew@e99025eb970cfa124b8284a35463d87426917478 # 2026.09.28.1
+
       - name: Download prepared release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -454,8 +435,13 @@ jobs:
         run: |
           python3 scripts/release.py homebrew-ready --version "$VERSION" \
             --release-dir release --github-output "$GITHUB_OUTPUT"
+      - name: Build, bottle and reinstall the prerelease Formula
+        if: needs.prepare.outputs.prerelease == 'true'
+        run: scripts/test-homebrew.sh release --export-cohort "$RUNNER_TEMP/installed"
+
       - name: Install and test the published stable bottle
-        if: steps.tap.outputs.required == 'true'
+        if: needs.prepare.outputs.prerelease == 'false'
+        id: stable
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           TAP_SHA: ${{ steps.tap.outputs.tap_sha }}
@@ -478,15 +464,73 @@ jobs:
           installed_binary="$(brew --prefix "$formula")/bin/privateheaderkit"
           test "$("$installed_binary" --tool-version)" = "$VERSION"
           brew test "$formula"
-          python3 scripts/smoke_release_binaries.py --cohort-dir "$(brew --prefix "$formula")/libexec"
+          echo "cohort=$(brew --prefix "$formula")/libexec" >> "$GITHUB_OUTPUT"
+
+      - name: Exercise the installed Homebrew binaries
+        id: smoke
+        env:
+          COHORT: ${{ steps.stable.outputs.cohort || format('{0}/installed', runner.temp) }}
+          RUNNER_TYPE: ${{ runner.environment }}
+        shell: bash -eo pipefail {0}
+        run: |
+          # Public VM images can include iOS runtimes without a watchOS runtime.
+          watchos=$(xcrun simctl list runtimes --json | python3 -c '
+          import json, sys
+          from scripts.smoke_release_binaries import select_runtime
+          print(select_runtime(json.load(sys.stdin)["runtimes"], "watchOS") is not None)')
+          if [[ "$RUNNER_TYPE" == self-hosted && "$watchos" == False ]]; then
+            python3 scripts/smoke_release_binaries.py --cohort-dir "$COHORT" --platform macOS --platform iOS
+            COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/installed.tar.gz" -C "$COHORT" .
+            echo "watchos_hosted=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/smoke_release_binaries.py --cohort-dir "$COHORT"
+            echo "watchos_hosted=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Transfer the installed binaries for watchOS verification
+        if: steps.smoke.outputs.watchos_hosted == 'true'
+        id: watchos
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installed-homebrew-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/installed.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 35
+
+  watchos:
+    name: Verify the installed watchOS helper
+    needs: homebrew-ready
+    if: >-
+      !cancelled() && needs.homebrew-ready.result == 'success' &&
+      needs.homebrew-ready.outputs.watchos_hosted == 'true' && needs.homebrew-ready.outputs.watchos_artifact != ''
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.homebrew-ready.outputs.watchos_artifact }}
+          path: ${{ runner.temp }}
+          digest-mismatch: error
+      - name: Exercise the watchOS helper from the tested bottle
+        run: |
+          mkdir "$RUNNER_TEMP/installed"
+          tar -xzf "$RUNNER_TEMP/installed.tar.gz" -C "$RUNNER_TEMP/installed"
+          python3 scripts/smoke_release_binaries.py --cohort-dir "$RUNNER_TEMP/installed" --platform watchOS
 
   publication-summary:
     name: Review verified release outputs
-    needs: [prepare, package-source, package-tests, homebrew, homebrew-ready]
+    needs: [prepare, package-source, package-tests, homebrew-ready, watchos]
     if: >-
       always() && needs.prepare.result == 'success' && needs.package-source.result == 'success' &&
       needs.package-tests.result == 'success' && needs.homebrew-ready.result == 'success' &&
-      (needs.prepare.outputs.prerelease == 'false' || needs.homebrew.result == 'success')
+      (needs.homebrew-ready.outputs.watchos_hosted == 'false' || needs.watchos.result == 'success')
     runs-on: >-
       ${{ github.repository_id == '1146985576' && github.repository_owner_id == '350999201' &&
           'xcode-runnerkit-public' || 'ubuntu-24.04' }}
