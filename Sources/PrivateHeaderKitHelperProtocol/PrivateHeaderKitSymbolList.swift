@@ -35,17 +35,19 @@ package struct PrivateHeaderKitSymbolList: Equatable, Sendable {
     }
 
     package init(tsv: String) throws {
-        let lines = tsv.split(separator: "\n", omittingEmptySubsequences: false)
-        guard lines.count >= 2, lines[0].hasPrefix("# image\t"),
-              lines[1] == "visibility\tname\tdemangled_name"
+        let lines = tsv.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+        let imagePrefix = "# image\t".utf8
+        guard lines.count >= 2, lines[0].starts(with: imagePrefix), lines[0].last != UInt8(ascii: "\r"),
+              lines[1].elementsEqual("visibility\tname\tdemangled_name".utf8)
         else { throw ParseError.invalidHeader }
-        imagePath = try Self.unescape(lines[0].dropFirst("# image\t".count))
+        imagePath = try Self.unescape(lines[0].dropFirst(imagePrefix.count))
         var symbols: [PrivateHeaderKitSymbol] = []
+        symbols.reserveCapacity(lines.count - 2)
         for (index, line) in lines.dropFirst(2).enumerated() {
             if line.isEmpty, index == lines.count - 3 { continue }
-            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard fields.count == 3,
-                  let visibility = PrivateHeaderKitSymbol.Visibility(rawValue: String(fields[0]))
+            let fields = line.split(separator: UInt8(ascii: "\t"), omittingEmptySubsequences: false)
+            guard fields.count == 3, line.last != UInt8(ascii: "\r"),
+                  let visibility = PrivateHeaderKitSymbol.Visibility(rawValue: String(decoding: fields[0], as: UTF8.self))
             else { throw ParseError.invalidRow(index + 3) }
             symbols.append(.init(
                 name: try Self.unescape(fields[1]),
@@ -71,13 +73,19 @@ package struct PrivateHeaderKitSymbolList: Equatable, Sendable {
     }
 
     package static func escape(_ value: String) -> String {
-        value.replacingOccurrences(of: "\\", with: "\\\\")
+        guard value.utf8.contains(where: { byte in
+            byte == UInt8(ascii: "\\") || byte == UInt8(ascii: "\t")
+                || byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r")
+        }) else { return value }
+        return value.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\t", with: "\\t")
             .replacingOccurrences(of: "\n", with: "\\n")
             .replacingOccurrences(of: "\r", with: "\\r")
     }
 
-    private static func unescape(_ value: Substring) throws -> String {
+    private static func unescape(_ bytes: Substring.UTF8View) throws -> String {
+        let value = String(decoding: bytes, as: UTF8.self)
+        guard bytes.contains(UInt8(ascii: "\\")) else { return value }
         var result = ""
         var iterator = value.makeIterator()
         while let character = iterator.next() {
