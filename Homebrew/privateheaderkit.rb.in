@@ -11,6 +11,8 @@ __EXPLICIT_VERSION__
   depends_on macos: :golden_gate
 
   def install
+    # Swift Build runs Clang without the Ruby environment required by Homebrew’s compiler shim.
+    ENV.delete "CC"
     system "scripts/build-release.sh", "--version", "v#{version}",
            "--output-dir", buildpath/"products"
     libexec.install Dir["products/*"]
