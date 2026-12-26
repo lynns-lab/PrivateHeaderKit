@@ -806,8 +806,10 @@ struct PrivateHeaderKitRawDumpSharedCacheTests {
         }
         #expect(
             throws: DyldSharedCacheAccessError.simulatorRuntimeRootMismatch(
-                expected: "/Runtime",
-                actual: "/OtherRuntime"
+                requested: "/OtherRuntime",
+                running: "/Runtime",
+                requestedBuild: nil,
+                runningBuild: nil
             )
         ) {
             try validateLoadedCacheEnvironment([
@@ -818,6 +820,19 @@ struct PrivateHeaderKitRawDumpSharedCacheTests {
         #expect(throws: DyldSharedCacheAccessError.unsupportedHostRuntimeRoot("/Runtime")) {
             try validateLoadedCacheEnvironment(["PH_RUNTIME_ROOT": "/Runtime"])
         }
+    }
+
+    @Test func mismatchedSimulatorBuildsIdentifyTheSelectedAndRunningRuntime() throws {
+        let error = try #require(throws: DyldSharedCacheAccessError.self) {
+            _ = try makeSharedCacheInventory(environment: [
+                "PH_RUNTIME_ROOT": "/Beta",
+                "PH_RUNTIME_BUILD": "24C5037i",
+                "SIMULATOR_ROOT": "/Release",
+                "SIMULATOR_RUNTIME_BUILD_VERSION": "24C64",
+            ])
+        }
+        #expect(error.description.contains("requested build 24C5037i, but the device is running 24C64"))
+        #expect(error.description.contains("xcrun simctl runtime match list"))
     }
 
     @Test func loadedCacheEnvironmentAcceptsCurrentHostAndSimulatorRoots() throws {

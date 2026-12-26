@@ -11,7 +11,7 @@ enum DyldSharedCacheAccessError: Error, Equatable, CustomStringConvertible, Send
     case invalidImageAddress(path: String)
     case expectedUUIDMismatch(expected: UUID, actual: UUID)
     case missingSimulatorRuntimeRoot
-    case simulatorRuntimeRootMismatch(expected: String, actual: String)
+    case simulatorRuntimeRootMismatch(requested: String, running: String, requestedBuild: String?, runningBuild: String?)
     case unsupportedHostRuntimeRoot(String)
 
     var description: String {
@@ -32,8 +32,15 @@ enum DyldSharedCacheAccessError: Error, Equatable, CustomStringConvertible, Send
             "dyld shared-cache UUID mismatch: expected \(expected.uuidString.lowercased()), got \(actual.uuidString.lowercased())"
         case .missingSimulatorRuntimeRoot:
             "shared-cache dumping in a simulator requires PH_RUNTIME_ROOT to identify the running runtime"
-        case .simulatorRuntimeRootMismatch(let expected, let actual):
-            "simulator runtime root mismatch: expected \(expected), got \(actual)"
+        case .simulatorRuntimeRootMismatch(let requested, let running, let requestedBuild, let runningBuild):
+            if let requestedBuild, !requestedBuild.isEmpty, let runningBuild, !runningBuild.isEmpty,
+               requestedBuild != runningBuild {
+                "simulator runtime root mismatch: requested build \(requestedBuild), but the device is running \(runningBuild). "
+                    + "Check Xcode's runtime selection with 'xcrun simctl runtime match list'. "
+                    + "Requested root: \(requested). Running root: \(running)"
+            } else {
+                "simulator runtime root mismatch: requested \(requested), running \(running)"
+            }
         case .unsupportedHostRuntimeRoot(let root):
             "the host helper cannot use its loaded dyld shared cache for custom runtime root \(root)"
         }
@@ -124,12 +131,14 @@ func validateLoadedCacheEnvironment(_ environment: [String: String]) throws {
         guard let requestedRoot else {
             throw DyldSharedCacheAccessError.missingSimulatorRuntimeRoot
         }
-        let expected = standardizedRootPath(simulatorRoot)
-        let actual = standardizedRootPath(requestedRoot)
-        guard expected == actual else {
+        let running = standardizedRootPath(simulatorRoot)
+        let requested = standardizedRootPath(requestedRoot)
+        guard running == requested else {
             throw DyldSharedCacheAccessError.simulatorRuntimeRootMismatch(
-                expected: expected,
-                actual: actual
+                requested: requested,
+                running: running,
+                requestedBuild: environment["PH_RUNTIME_BUILD"],
+                runningBuild: environment["SIMULATOR_RUNTIME_BUILD_VERSION"]
             )
         }
         return

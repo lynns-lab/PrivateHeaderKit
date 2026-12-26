@@ -61,6 +61,20 @@ Replace the example platform, version, and build with a combination listed by
 `xcrun simctl list runtimes`. Runtime matching is scoped to `--platform`, so iOS
 and watchOS runtimes with the same version do not conflict.
 
+## The Simulator started a different build
+
+Two builds of the same OS version can share a Simulator runtime identifier.
+The wizard and `--build` select the source files. Xcode's SDK mapping can
+still start the device on a different build. PrivateHeaderKit stops before
+using a shared cache from a different runtime.
+
+Run `xcrun simctl runtime match list` to check which build Xcode prefers.
+If that build is suitable, select it in the wizard or pass it to `--build`.
+For a specific build, use a matching Xcode and runtime configuration.
+See `xcrun simctl help runtime` for the SDK mapping options. Changing the
+mapping also affects other Simulator launches for that SDK. PrivateHeaderKit
+leaves this setting unchanged.
+
 ## An unfinished run already exists
 
 For an all-target run, use `privateheaderkit` and choose Continue or Restart.

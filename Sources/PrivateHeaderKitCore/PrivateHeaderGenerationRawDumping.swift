@@ -140,10 +140,11 @@ extension PrivateHeaderGeneration.RawDumping {
       switch self {
       case .host(_, let root):
         ["PH_RUNTIME_ROOT": root.path]
-      case .simulator(_, let root, _):
+      case .simulator(_, let root, let simulator):
         [
           "PH_RUNTIME_ROOT": root.path,
           "SIMCTL_CHILD_PH_RUNTIME_ROOT": root.path,
+          "SIMCTL_CHILD_PH_RUNTIME_BUILD": simulator.build,
           "SIMCTL_CHILD_DYLD_ROOT_PATH": root.path,
         ]
       case .ssh: [:]
