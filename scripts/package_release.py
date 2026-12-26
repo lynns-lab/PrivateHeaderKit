@@ -25,8 +25,9 @@ def is_prerelease(tag):
     ], text=True).strip() == "true"
 
 
-def asset_names(tag):
-    return (f"privateheaderkit-{tag.removeprefix('v')}.tar.gz", "privateheaderkit.rb", BINARY_ARCHIVE,
+def asset_names(tag, *, legacy=False):
+    return (f"privateheaderkit-{tag.removeprefix('v')}.tar.gz", "privateheaderkit.rb",
+            *(() if legacy else (BINARY_ARCHIVE,)),
             *(("install.sh",) if not is_prerelease(tag) else ()), "SHA256SUMS.txt")
 
 
@@ -109,8 +110,8 @@ def package(source, commit, tag, repository, output, binary_archive, source_arch
     ))
 
 
-def verify(directory, tag, checksums_digest=None):
-    names = asset_names(tag)
+def verify(directory, tag, checksums_digest=None, *, legacy=False):
+    names = asset_names(tag, legacy=legacy)
     checksums_name = names[-1]
     checksums = directory / checksums_name
     if checksums_digest is not None and sha256(checksums) != checksums_digest:
