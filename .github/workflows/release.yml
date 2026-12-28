@@ -188,7 +188,7 @@ jobs:
             --release-id "$RELEASE_ID" --target "$TARGET_SHA" --digest "$CONTENT_DIGEST"
       - name: Create a token scoped to tap workflow dispatch
         id: tap-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.TAP_DISPATCH_APP_CLIENT_ID }}
           private-key: ${{ secrets.TAP_DISPATCH_APP_PRIVATE_KEY }}
@@ -407,12 +407,12 @@ jobs:
         run: echo 'DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer' >> "$GITHUB_ENV"
       - name: Prepare the Homebrew prefix in the public VM
         if: runner.environment == 'self-hosted'
-        uses: lynns-lab/homebrew-tap/.github/setup-vm-tools@0100ff93ec4109f9f9c3c20879602e2948b1c828 # homebrew-tap PR 104
+        uses: lynns-lab/homebrew-tap/.github/setup-vm-tools@6c584baf32813be6d8cc029537b127045da174de # homebrew-tap PR 104
         with:
           homebrew: 'true'
       - name: Set up Homebrew in the public VM
         if: runner.environment == 'self-hosted'
-        uses: Homebrew/actions/setup-homebrew@e99025eb970cfa124b8284a35463d87426917478 # 2026.09.28.1
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
 
       - name: Download prepared release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

@@ -132,7 +132,7 @@ jobs:
           ln -s ../libexec/privateheaderkit dist/bin/privateheaderkit
           COPYFILE_DISABLE=1 tar -czf release/privateheaderkit-darwin-arm64.tar.gz -C dist bin libexec
 
-      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           version: 2026.10.3
           sha256: 0999bd4943523ccdbd149b5ad4080281536801b3f6406ac4495699bd0310969c
